@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Assessment Parser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #f2f0ec;
+  --surface: #ffffff;
+  --border:  #e0dbd2;
+  --text:    #18160f;
+  --muted:   #888074;
+  --tabe:    #4A235A;  --tabe-lt:  #f3ecf7;
+  --clase:   #a83800;  --clase-lt: #fff0e8;
+  --math:    #5b21b6;  --math-lt:  #f4f0ff;
+  --read:    #1d4ed8;  --read-lt:  #eef3ff;
+  --help:    #0d6e6e;  --help-lt:  #edfafa;
+  --ok:   #166534; --ok-bg:  #dcfce7;
+  --err:  #991b1b; --err-bg: #fee2e2;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* Header */
+header{background:var(--text);height:58px;display:flex;align-items:center;padding:0 1.75rem;gap:.75rem}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;color:#fff;letter-spacing:-.02em}
+.logo span{color:#f0a500}
+.badge{font-size:.62rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  background:rgba(255,255,255,.1);color:rgba(255,255,255,.5);padding:2px 8px;border-radius:4px}
+
+/* Layout */
+main{max-width:820px;margin:0 auto;padding:2.25rem 1.25rem 4rem}
+.intro{margin-bottom:1.75rem}
+.intro h1{font-family:'Syne',sans-serif;font-weight:700;font-size:1.5rem;letter-spacing:-.03em;margin-bottom:.35rem}
+.intro p{color:var(--muted);font-size:.875rem;line-height:1.6}
+
+/* Tabs */
+.tab-nav{display:flex;gap:.25rem;border-bottom:2px solid var(--border);margin-bottom:1.5rem;padding-bottom:0;flex-wrap:wrap}
+.tab-btn{font-family:'Syne',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.01em;
+  padding:.5rem 1rem .65rem;border:none;background:none;cursor:pointer;color:var(--muted);
+  border-bottom:3px solid transparent;margin-bottom:-2px;transition:color .15s,border-color .15s;white-space:nowrap}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active[data-tab="tabe"]   {color:var(--tabe); border-color:var(--tabe)}
+.tab-btn.active[data-tab="clase"]  {color:var(--clase);border-color:var(--clase)}
+.tab-btn.active[data-tab="math"]   {color:var(--math); border-color:var(--math)}
+.tab-btn.active[data-tab="reading"]{color:var(--read); border-color:var(--read)}
+.tab-btn.active[data-tab="help"]   {color:var(--help); border-color:var(--help)}
+
+/* Panels */
+.panel{display:none}.panel.active{display:block}
+
+/* Card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.65rem;
+  box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card-header{display:flex;align-items:flex-start;gap:.85rem;margin-bottom:1.35rem}
+.card-icon{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;
+  justify-content:center;font-size:1.1rem;flex-shrink:0}
+.tabe    .card-icon{background:var(--tabe-lt)}
+.clase   .card-icon{background:var(--clase-lt)}
+.math    .card-icon{background:var(--math-lt)}
+.reading .card-icon{background:var(--read-lt)}
+.card-meta h2{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;letter-spacing:-.02em;margin-bottom:.18rem}
+.card-meta p{font-size:.82rem;color:var(--muted);line-height:1.55}
+
+/* Sheet chips */
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:1.35rem}
+.chip{font-size:.7rem;font-weight:500;padding:2px 8px;border-radius:4px;
+  border:1px solid var(--border);color:var(--muted)}
+
+/* Upload zones */
+.grid{display:grid;gap:.75rem;margin-bottom:1.15rem}
+.grid.two{grid-template-columns:1fr 1fr}
+@media(max-width:540px){.grid.two{grid-template-columns:1fr}}
+.zone{border:2px dashed var(--border);border-radius:10px;padding:1.25rem 1rem;
+  text-align:center;cursor:pointer;position:relative;transition:border-color .18s,background .18s}
+.zone input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.zone:hover,.zone.over{background:var(--bg)}
+.tabe    .zone:hover,.tabe    .zone.over{border-color:var(--tabe); background:var(--tabe-lt)}
+.clase   .zone:hover,.clase   .zone.over{border-color:var(--clase);background:var(--clase-lt)}
+.math    .zone:hover,.math    .zone.over{border-color:var(--math); background:var(--math-lt)}
+.reading .zone:hover,.reading .zone.over{border-color:var(--read); background:var(--read-lt)}
+.zone-icon{font-size:1.5rem;margin-bottom:.3rem}
+.zone-label{font-family:'Syne',sans-serif;font-weight:600;font-size:.8rem;margin-bottom:.15rem}
+.zone-hint{font-size:.73rem;color:var(--muted)}
+.zone-count{margin-top:.4rem;font-size:.76rem;font-weight:500}
+.tabe    .zone-count{color:var(--tabe)}
+.clase   .zone-count{color:var(--clase)}
+.math    .zone-count{color:var(--math)}
+.reading .zone-count{color:var(--read)}
+
+/* Run button */
+.run-btn{display:inline-flex;align-items:center;gap:.45rem;font-family:'Syne',sans-serif;
+  font-weight:700;font-size:.85rem;padding:.6rem 1.4rem;border:none;border-radius:8px;
+  cursor:pointer;color:#fff;transition:opacity .15s,transform .1s}
+.run-btn:hover:not(:disabled){opacity:.87;transform:translateY(-1px)}
+.run-btn:active:not(:disabled){transform:translateY(0)}
+.run-btn:disabled{opacity:.45;cursor:not-allowed}
+.tabe    .run-btn{background:var(--tabe)}
+.clase   .run-btn{background:var(--clase)}
+.math    .run-btn{background:var(--math)}
+.reading .run-btn{background:var(--read)}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;
+  border-radius:50%;animation:spin .65s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Status */
+.status{margin-top:.9rem;padding:.8rem .95rem;border-radius:8px;font-size:.83rem;display:none}
+.status.ok {display:block;background:var(--ok-bg); color:var(--ok); border:1px solid #bbf7d0}
+.status.err{display:block;background:var(--err-bg);color:var(--err);border:1px solid #fecaca}
+.status pre{margin-top:.45rem;font-size:.73rem;opacity:.75;white-space:pre-wrap;
+  word-break:break-word;max-height:110px;overflow-y:auto}
+
+
+/* ── Help tab ── */
+.help-wrap{display:grid;gap:1rem}
+.help-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.help-hdr{display:flex;align-items:center;gap:.7rem;padding:.95rem 1.15rem;cursor:pointer;
+  border-bottom:1px solid transparent;transition:background .15s;user-select:none}
+.help-hdr:hover{background:#fafaf8}
+.help-hdr.open{border-bottom-color:var(--border)}
+.help-badge{font-size:.65rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:2px 7px;border-radius:4px;color:#fff}
+.bg-tabe   {background:var(--tabe)}
+.bg-clase  {background:var(--clase)}
+.bg-math   {background:var(--math)}
+.bg-read   {background:var(--read)}
+.help-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem}
+.help-sub  {font-size:.78rem;color:var(--muted);margin-left:auto;padding-right:.5rem}
+.caret{font-size:.7rem;color:var(--muted);transition:transform .2s}
+.help-hdr.open .caret{transform:rotate(180deg)}
+.help-body{display:none;padding:1.1rem 1.15rem}
+.help-body.open{display:block}
+.help-body p{font-size:.82rem;color:var(--muted);line-height:1.6;margin-bottom:.85rem}
+
+.sheet-section{margin-bottom:1.25rem}
+.sheet-section:last-child{margin-bottom:0}
+.sheet-name{font-family:'Syne',sans-serif;font-weight:700;font-size:.82rem;
+  margin-bottom:.55rem;display:flex;align-items:center;gap:.5rem}
+.sheet-desc{font-size:.78rem;color:var(--muted);margin-bottom:.6rem;line-height:1.5}
+
+table.col-table{width:100%;border-collapse:collapse;font-size:.77rem}
+table.col-table th{text-align:left;font-weight:600;font-size:.7rem;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);padding:.35rem .55rem;
+  border-bottom:2px solid var(--border);background:#fafaf8}
+table.col-table td{padding:.38rem .55rem;border-bottom:1px solid #f0ede8;vertical-align:top;line-height:1.45}
+table.col-table tr:last-child td{border-bottom:none}
+table.col-table td:first-child{font-weight:500;font-size:.75rem;white-space:nowrap;
+  color:var(--text);font-family:monospace;font-size:.73rem}
+table.col-table td:last-child{color:var(--muted)}
+.note-box{background:#fffbeb;border:1px solid #fde68a;border-radius:7px;
+  padding:.65rem .85rem;font-size:.78rem;color:#78350f;margin-top:.75rem;line-height:1.55}
+.note-box strong{font-weight:600}
+.section-divider{border:none;border-top:1px solid var(--border);margin:1rem 0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Assessment<span>Parser</span></div>
+  <div class="badge">Runs Locally</div>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Parse Assessment Reports</h1>
+    <p>Upload PDFs, click Run, download your Excel workbook. Everything stays on this computer — nothing is uploaded to a server.</p>
+  </div>
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="tabe">TABE 11/12</button>
+    <button class="tab-btn" data-tab="clase">CLAS-E</button>
+    <button class="tab-btn" data-tab="math">STAR Math</button>
+    <button class="tab-btn" data-tab="reading">STAR Reading</button>
+    <button class="tab-btn" data-tab="help">📋 Output Guide</button>
+  </nav>
+
+  <!-- TABE -->
+  <div class="panel tabe active" id="panel-tabe">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">📐</div>
+        <div class="card-meta">
+          <h2>TABE 11/12 Parser</h2>
+          <p>Parses individual student report PDFs. Select all PDFs from your TABE report folder — the app reads them as a batch.</p>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">StudentLatestSummary</span><span class="chip">ReportSummary</span>
+        <span class="chip">Progress</span><span class="chip">DomainScores</span>
+        <span class="chip">SkillBullets</span><span class="chip">TestResults</span><span class="chip">Debug</span>
+      </div>
+      <form id="form-tabe">
+        <div class="grid">
+          <div class="zone" id="zone-tabe">
+            <input type="file" name="files" id="inp-tabe" multiple accept=".pdf" onchange="countFiles('tabe',this)"/>
+            <div class="zone-icon">📁</div>
+            <div class="zone-label">Select TABE PDF reports</div>
+            <div class="zone-hint">Click to browse, or drag &amp; drop — select all PDFs from your folder</div>
+            <div class="zone-count" id="cnt-tabe"></div>
+          </div>
+        </div>
+        <button type="submit" class="run-btn"><div class="spin" id="spin-tabe"></div><span>Run Parser</span></button>
+      </form>
+      <div class="status" id="st-tabe"></div>
+    </div>
+  </div>
+
+  <!-- CLAS-E -->
+  <div class="panel clase" id="panel-clase">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">🗣️</div>
+        <div class="card-meta">
+          <h2>TABE CLAS-E Parser</h2>
+          <p>Parses CLAS-E individual student PDFs (Reading, Listening, Writing, Speaking). Select all PDFs from your CLAS-E folder.</p>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">Summary</span><span class="chip">Progress</span>
+        <span class="chip">DomainScores</span><span class="chip">SkillBullets</span>
+        <span class="chip">TestResults</span><span class="chip">Debug</span>
+      </div>
+      <form id="form-clase">
+        <div class="grid">
+          <div class="zone" id="zone-clase">
+            <input type="file" name="files" id="inp-clase" multiple accept=".pdf" onchange="countFiles('clase',this)"/>
+            <div class="zone-icon">📁</div>
+            <div class="zone-label">Select CLAS-E PDF reports</div>
+            <div class="zone-hint">Click to browse, or drag &amp; drop — select all PDFs from your folder</div>
+            <div class="zone-count" id="cnt-clase"></div>
+          </div>
+        </div>
+        <button type="submit" class="run-btn"><div class="spin" id="spin-clase"></div><span>Run Parser</span></button>
+      </form>
+      <div class="status" id="st-clase"></div>
+    </div>
+  </div>
+
+  <!-- STAR Math -->
+  <div class="panel math" id="panel-math">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">🔢</div>
+        <div class="card-meta">
+          <h2>STAR Math Parser</h2>
+          <p>Requires two PDFs: the Individual Student Report (per-student skill lists) and the Summary Report (class-level GE values).</p>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">Student</span><span class="chip">Test Date</span><span class="chip">SS</span>
+        <span class="chip">GE</span><span class="chip">IML</span><span class="chip">NRS Level</span>
+        <span class="chip">Skills &amp; Focus</span>
+      </div>
+      <form id="form-math">
+        <div class="grid two">
+          <div class="zone" id="zone-math-i">
+            <input type="file" name="individual_pdf" accept=".pdf" onchange="countSingle('math-i',this)"/>
+            <div class="zone-icon">📄</div>
+            <div class="zone-label">Individual Report</div>
+            <div class="zone-hint">Per-student skill report PDF</div>
+            <div class="zone-count" id="cnt-math-i"></div>
+          </div>
+          <div class="zone" id="zone-math-s">
+            <input type="file" name="summary_pdf" accept=".pdf" onchange="countSingle('math-s',this)"/>
+            <div class="zone-icon">📄</div>
+            <div class="zone-label">Summary Report</div>
+            <div class="zone-hint">Class/group summary with GE values</div>
+            <div class="zone-count" id="cnt-math-s"></div>
+          </div>
+        </div>
+        <button type="submit" class="run-btn"><div class="spin" id="spin-math"></div><span>Run Parser</span></button>
+      </form>
+      <div class="status" id="st-math"></div>
+    </div>
+  </div>
+
+  <!-- STAR Reading -->
+  <div class="panel reading" id="panel-reading">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">📖</div>
+        <div class="card-meta">
+          <h2>STAR Reading Parser</h2>
+          <p>Requires two PDFs: the Individual Student Report and the Summary Report (Star Lectura reports are also supported).</p>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">Student</span><span class="chip">Test Date</span><span class="chip">SS</span>
+        <span class="chip">IRL</span><span class="chip">NRS Level</span><span class="chip">GE</span>
+        <span class="chip">Skills &amp; Focus</span>
+      </div>
+      <form id="form-reading">
+        <div class="grid two">
+          <div class="zone" id="zone-read-i">
+            <input type="file" name="individual_pdf" accept=".pdf" onchange="countSingle('read-i',this)"/>
+            <div class="zone-icon">📄</div>
+            <div class="zone-label">Individual Report</div>
+            <div class="zone-hint">Per-student skill report PDF</div>
+            <div class="zone-count" id="cnt-read-i"></div>
+          </div>
+          <div class="zone" id="zone-read-s">
+            <input type="file" name="summary_pdf" accept=".pdf" onchange="countSingle('read-s',this)"/>
+            <div class="zone-icon">📄</div>
+            <div class="zone-label">Summary Report</div>
+            <div class="zone-hint">Class/group summary with GE values</div>
+            <div class="zone-count" id="cnt-read-s"></div>
+          </div>
+        </div>
+        <button type="submit" class="run-btn"><div class="spin" id="spin-reading"></div><span>Run Parser</span></button>
+      </form>
+      <div class="status" id="st-reading"></div>
+    </div>
+  </div>
+
+  <!-- Help / Output Guide -->
+  <div class="panel" id="panel-help">
+    <div class="help-wrap">
+
+      <!-- TABE -->
+      <div class="help-card">
+        <div class="help-hdr open" onclick="toggle(this)">
+          <span class="help-badge bg-tabe">TABE 11/12</span>
+          <span class="help-title">7 output sheets</span>
+          <span class="help-sub">tabe_output.xlsx</span>
+          <span class="caret">▼</span>
+        </div>
+        <div class="help-body open">
+          <p>One workbook with seven sheets. The header row is purple. Alternating rows are light lavender. The Debug sheet color-codes severity.</p>
+
+          <div class="sheet-section">
+            <div class="sheet-name">📊 StudentLatestSummary <span class="chip">One row per student</span></div>
+            <div class="sheet-desc">Shows each student's most recent score per content area across all uploaded PDFs. Best sheet for a class-level snapshot.</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student</td><td>Full name as it appears on the report</td></tr>
+              <tr><td>ID</td><td>Student ID</td></tr>
+              <tr><td>School / District</td><td>From the report header</td></tr>
+              <tr><td>Latest [X] Test Date</td><td>Most recent test date for Reading, Mathematics, or Language</td></tr>
+              <tr><td>Latest [X] Test Name</td><td>TABE test name (e.g. "TABE 11 Level E")</td></tr>
+              <tr><td>Latest [X] Level/Form</td><td>Test level and form code</td></tr>
+              <tr><td>Latest [X] Scale Score</td><td>Scale score for that content area</td></tr>
+              <tr><td>Latest [X] NRS Level</td><td>NRS Functioning Level (1–6)</td></tr>
+              <tr><td>Latest [X] MSG</td><td>Met Standard of Growth — Y or N</td></tr>
+              <tr><td>Latest [X] Next Recommended Level</td><td>Recommended next test level</td></tr>
+              <tr><td>Lowest [X] Domain</td><td>Domain with lowest % correct in latest Reading or Math test</td></tr>
+              <tr><td>Lowest [X] Domain Pct Correct</td><td>That domain's % correct</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">📋 ReportSummary <span class="chip">One row per test session</span></div>
+            <div class="sheet-desc">One row per student per PDF/test session. Useful when a student has multiple test dates across uploaded files.</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Source File</td><td>PDF filename the data came from</td></tr>
+              <tr><td>Student / ID / School / District / Report Date / Test Name</td><td>Report header fields</td></tr>
+              <tr><td>[Content] Test Date</td><td>Date for Reading, Mathematics, Language</td></tr>
+              <tr><td>[Content] NRS Level</td><td>NRS level for that content area</td></tr>
+              <tr><td>[Content] Scale Score</td><td>Scale score</td></tr>
+              <tr><td>[Content] Points Obtained / Possible</td><td>Raw score</td></tr>
+              <tr><td>[Content] MSG</td><td>Met Standard of Growth</td></tr>
+              <tr><td>[Content] Next Level</td><td>Next recommended level</td></tr>
+              <tr><td>[Domain] — Pct Correct</td><td>One column per domain with % correct</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">📈 Progress <span class="chip">Sorted by student / content / date</span></div>
+            <div class="sheet-desc">Same columns as TestResults, filtered to scored rows only, sorted chronologically per student per content area. Use this to track growth over time.</div>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">🎯 DomainScores <span class="chip">One row per domain per student</span></div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Source File / Report Block / Student / ID / Report Date / Test Name</td><td>Traceability fields</td></tr>
+              <tr><td>Content Area</td><td>Reading or Mathematics</td></tr>
+              <tr><td>Domain</td><td>e.g. "Key Ideas and Details", "Numbers and Operations"</td></tr>
+              <tr><td>Points Possible / Points Obtained / Items Attempted</td><td>Raw domain scores</td></tr>
+              <tr><td>Pct Correct</td><td>Points Obtained ÷ Possible × 100</td></tr>
+              <tr><td>Test Date / Level/Form / Scale Score / NRS Level</td><td>Joined from TestResults</td></tr>
+              <tr><td>MSG / Next Recommended Level</td><td>Joined from TestResults</td></tr>
+              <tr><td>Performance</td><td>Proficiency / Partial Proficiency / Non-Proficiency (color-coded)</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">💡 SkillBullets <span class="chip">One row per bullet point</span></div>
+            <div class="sheet-desc">Each row is one skill bullet from the "Demonstrated Skills" or "Areas for Next Focus" columns of the PDF report.</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Source File / Report Block / Student / ID / Report Date / Test Name</td><td>Traceability fields</td></tr>
+              <tr><td>Level/Form</td><td>Test level and form for this skill page</td></tr>
+              <tr><td>Content Area</td><td>Reading, Mathematics, or Language</td></tr>
+              <tr><td>Domain</td><td>Domain this skill belongs to</td></tr>
+              <tr><td>Performance</td><td>Proficiency level for this domain (color-coded: green / yellow / red)</td></tr>
+              <tr><td>Bullet Type</td><td>"Demonstrated Skills" or "Areas for Next Focus"</td></tr>
+              <tr><td>Bullet Text</td><td>Full text of the skill description</td></tr>
+              <tr><td>Standard Codes</td><td>Common Core codes extracted from the bullet, e.g. "3.RI.1"</td></tr>
+              <tr><td>Needs Review</td><td>"Yes" if bullet assignment may be ambiguous (multiple domains on one page)</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">📄 TestResults <span class="chip">Raw scored rows</span></div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Source File / Report Block / Student / ID / Report Date / Test Name</td><td>Traceability</td></tr>
+              <tr><td>Content</td><td>Reading, Mathematics, or Language</td></tr>
+              <tr><td>Test Date</td><td>Date the test was taken</td></tr>
+              <tr><td>Level/Form</td><td>e.g. "E", "M", "D", "A"</td></tr>
+              <tr><td>Points Possible / Points Obtained / Items Attempted</td><td>Raw score fields</td></tr>
+              <tr><td>Scale Score</td><td>Scaled score</td></tr>
+              <tr><td>SEM</td><td>Standard Error of Measurement</td></tr>
+              <tr><td>NRS Level</td><td>NRS Functioning Level 1–6</td></tr>
+              <tr><td>MSG</td><td>Met Standard of Growth (Y/N)</td></tr>
+              <tr><td>Next Recommended Level</td><td>Recommended follow-up test level</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">🔍 Debug <span class="chip">Warnings and parse issues</span></div>
+            <div class="sheet-desc">Check this sheet if any data looks missing. Rows are color-coded: red = Error, orange = Warning, green = Info.</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Source File / Report Block / Student / ID / Test Name</td><td>Where the issue occurred</td></tr>
+              <tr><td>Warning Type</td><td>E.g. "No Test Results", "DomainScore Unmatched", "File Error"</td></tr>
+              <tr><td>Warning Message</td><td>Description of what was missing or failed</td></tr>
+              <tr><td>Severity</td><td>Error (red), Warning (orange), Info (green)</td></tr>
+            </table>
+          </div>
+
+          <div class="note-box"><strong>NRS Levels:</strong> 1 = Below 2.0 GE · 2 = 2.0–3.9 · 3 = 4.0–5.9 · 4 = 6.0–7.9 · 5 = 8.0–8.9 · 6 = 9.0+</div>
+        </div>
+      </div>
+
+      <!-- CLAS-E -->
+      <div class="help-card">
+        <div class="help-hdr" onclick="toggle(this)">
+          <span class="help-badge bg-clase">CLAS-E</span>
+          <span class="help-title">6 output sheets</span>
+          <span class="help-sub">clas_e_output.xlsx</span>
+          <span class="caret">▼</span>
+        </div>
+        <div class="help-body">
+          <p>One workbook with six sheets. The header row is orange. Handles multiple test sessions per student in the same PDF (e.g. CLAS-E D + CLAS-E C). NRS Level is always numeric; a "Highest Level" flag marks scores at the ceiling of a CLAS-E form.</p>
+
+          <div class="sheet-section">
+            <div class="sheet-name">📊 Summary <span class="chip">One row per student per test session</span></div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student / ID / School / District / Report Date / Test Name</td><td>Report header fields</td></tr>
+              <tr><td>[Skill Area] Date</td><td>Test date for Reading, Listening, Writing, Speaking</td></tr>
+              <tr><td>[Skill Area] Level/Form</td><td>Level and form (e.g. "2/D")</td></tr>
+              <tr><td>[Skill Area] Scale Score</td><td>Scale score</td></tr>
+              <tr><td>[Skill Area] NRS Level</td><td>NRS Functioning Level 1–6</td></tr>
+              <tr><td>[Skill Area] Num Correct / Pts Possible</td><td>Raw score</td></tr>
+              <tr><td>[Domain] — Pct</td><td>One column per domain with % correct</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">📈 Progress <span class="chip">Sorted by student / skill area / date</span></div>
+            <div class="sheet-desc">TestResults rows filtered to scored entries and sorted chronologically. Useful for tracking progress across retests.</div>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">🎯 DomainScores <span class="chip">One row per domain per skill area</span></div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student / ID / Test Name</td><td>Identity fields</td></tr>
+              <tr><td>Skill Area</td><td>Reading, Listening, Writing, or Speaking</td></tr>
+              <tr><td>Domain</td><td>E.g. "Read Words", "Listen for Information", "Usage and Conventions"</td></tr>
+              <tr><td>Num Correct / Pts Possible</td><td>Raw domain score</td></tr>
+              <tr><td>Pct Correct</td><td>% correct (from the PDF — not calculated)</td></tr>
+            </table>
+            <div class="note-box"><strong>Reading domains:</strong> Read Words · Reading Comprehension<br/>
+            <strong>Listening domains:</strong> Listen for Information · Interpersonal Skills · Interpret Meaning<br/>
+            <strong>Writing domains:</strong> Usage and Conventions · Sentence Formation and Coherence · Writing for Specific Purposes<br/>
+            <strong>Speaking domains:</strong> Social Interaction · Provide Information · Accomplish Goals · Grammar · Meaning · Appropriateness</div>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">💡 SkillBullets</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student / ID / Test Name</td><td>Identity fields</td></tr>
+              <tr><td>Level/Form</td><td>CLAS-E level and form for this skill page</td></tr>
+              <tr><td>Skill Area</td><td>Reading, Listening, Writing, or Speaking</td></tr>
+              <tr><td>Domain</td><td>Domain this skill belongs to</td></tr>
+              <tr><td>Performance</td><td>Proficiency / Partial Proficiency / Non-Proficiency (color-coded)</td></tr>
+              <tr><td>Bullet Type</td><td>"Demonstrated Skills" or "Areas for Next Focus"</td></tr>
+              <tr><td>Bullet Text</td><td>Full skill description text</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">📄 TestResults</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student / ID / Test Name</td><td>Identity fields</td></tr>
+              <tr><td>Skill Area</td><td>Reading, Listening, Writing, or Speaking</td></tr>
+              <tr><td>Test Date / Level/Form / Pts Possible / Num Correct</td><td>Score fields</td></tr>
+              <tr><td>Scale Score / SEM / NRS Level</td><td>Scaled score, error margin, NRS level</td></tr>
+              <tr><td>Highest Level</td><td>TRUE if student scored at the ceiling of this CLAS-E form</td></tr>
+            </table>
+          </div>
+
+          <hr class="section-divider"/>
+          <div class="sheet-section">
+            <div class="sheet-name">🔍 Debug</div>
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student / ID / Test Name</td><td>Identity fields</td></tr>
+              <tr><td>Test Result Rows / Domain Score Rows / Skill Bullet Rows</td><td>Count of extracted rows per section</td></tr>
+              <tr><td>Warnings</td><td>"OK" if clean; otherwise lists what was missing</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAR Math -->
+      <div class="help-card">
+        <div class="help-hdr" onclick="toggle(this)">
+          <span class="help-badge bg-math">STAR Math</span>
+          <span class="help-title">1 output sheet — "Current"</span>
+          <span class="help-sub">star_math_output.xlsx</span>
+          <span class="caret">▼</span>
+        </div>
+        <div class="help-body">
+          <p>Single sheet with one row per skill per student. If a student has 12 skills listed, they have 12 rows (all with the same SS/GE/IML). The header row is purple. GE values come from the Summary PDF and are matched by student name + test date.</p>
+
+          <div class="sheet-section">
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student</td><td>Student name (Last, First format)</td></tr>
+              <tr><td>Test Date</td><td>Full datetime of the test, e.g. "Jan 15, 2024 10:30 AM"</td></tr>
+              <tr><td>SS</td><td>Scaled Score</td></tr>
+              <tr><td>GE</td><td>Grade Equivalent — from the Summary PDF (second decimal value on the row, after GP)</td></tr>
+              <tr><td>IML</td><td>Instructional Math Level — average of the grade values of all skills listed for this student</td></tr>
+              <tr><td>NRS Level</td><td>Functioning level 1–6 derived from IML</td></tr>
+              <tr><td>SkillCount</td><td>Total number of skills listed for this student on this test</td></tr>
+              <tr><td>Grade</td><td>Grade level of this specific skill (1–12)</td></tr>
+              <tr><td>Skill</td><td>Skill description text</td></tr>
+              <tr><td>Focus</td><td>"Y" if marked as a Focus Skill (star icon), "N" otherwise</td></tr>
+              <tr><td>Page</td><td>PDF page number the skill was extracted from</td></tr>
+            </table>
+          </div>
+
+          <div class="note-box">
+            <strong>IML calculation:</strong> Sum of all skill grade values ÷ number of skills. Example: 5 skills at grades 3, 4, 4, 5, 4 → IML = 4.0.<br/><br/>
+            <strong>GE vs IML:</strong> GE comes from the Summary report and is the second decimal column (GP is first, GE is second — a known quirk of the STAR Math report layout).<br/><br/>
+            <strong>Name matching:</strong> GE is joined to individual report data by normalized name + test date. If "GE" shows blank for some students, check that the same student appears in both PDFs with the same name spelling.
+          </div>
+        </div>
+      </div>
+
+      <!-- STAR Reading -->
+      <div class="help-card">
+        <div class="help-hdr" onclick="toggle(this)">
+          <span class="help-badge bg-read">STAR Reading</span>
+          <span class="help-title">1 output sheet — "Current"</span>
+          <span class="help-sub">star_reading_output.xlsx</span>
+          <span class="caret">▼</span>
+        </div>
+        <div class="help-body">
+          <p>Single sheet, same structure as STAR Math but with IRL instead of IML. Also supports Star Lectura (Spanish) reports — domain and cluster names are recognized in both English and Spanish. Header row is blue.</p>
+
+          <div class="sheet-section">
+            <table class="col-table">
+              <tr><th>Column</th><th>Description</th></tr>
+              <tr><td>Student</td><td>Student name (Last, First format)</td></tr>
+              <tr><td>Test Date</td><td>Full datetime of the test</td></tr>
+              <tr><td>SS</td><td>Scaled Score</td></tr>
+              <tr><td>IRL</td><td>Instructional Reading Level — from the individual report (may have trailing "+" indicating above-grade)</td></tr>
+              <tr><td>NRS Level</td><td>Functioning level 1–6 derived from IRL</td></tr>
+              <tr><td>GE</td><td>Grade Equivalent — from the Summary PDF (same second-decimal logic as STAR Math)</td></tr>
+              <tr><td>SkillCount</td><td>Total number of skills listed for this student</td></tr>
+              <tr><td>Grade</td><td>Grade level of this skill</td></tr>
+              <tr><td>Skill</td><td>Skill description text</td></tr>
+              <tr><td>Focus</td><td>"Y" if marked as a Focus Skill, "N" otherwise</td></tr>
+              <tr><td>Page</td><td>PDF page number</td></tr>
+            </table>
+          </div>
+
+          <div class="note-box">
+            <strong>IRL vs GE:</strong> IRL is the student's instructional reading level (e.g. "4.2") and comes from the individual report. GE comes from the summary report. They should be similar but may differ slightly.<br/><br/>
+            <strong>Star Lectura:</strong> The parser recognizes both English and Spanish domain/cluster names, so Lectura reports can be mixed in with English STAR Reading reports.
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /help-wrap -->
+  </div><!-- /panel-help -->
+
+</main>
+
+<script>
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('panel-' + b.dataset.tab).classList.add('active');
+}));
+
+// Accordion
+function toggle(hdr) {
+  hdr.classList.toggle('open');
+  hdr.nextElementSibling.classList.toggle('open');
+}
+
+// File counts
+function countFiles(id, inp) {
+  const n = inp.files.length;
+  document.getElementById('cnt-' + id).textContent = n ? `${n} file${n>1?'s':''} selected` : '';
+}
+function countSingle(id, inp) {
+  document.getElementById('cnt-' + id).textContent = inp.files.length ? inp.files[0].name : '';
+}
+
+// Drag-over
+document.querySelectorAll('.zone').forEach(z => {
+  z.addEventListener('dragenter', () => z.classList.add('over'));
+  z.addEventListener('dragleave', () => z.classList.remove('over'));
+  z.addEventListener('drop',      () => z.classList.remove('over'));
+});
+
+// Submissions
+function setRunning(id, on) {
+  document.querySelector(`#form-${id} .run-btn`).disabled = on;
+  document.getElementById(`spin-${id}`).style.display = on ? 'block' : 'none';
+}
+function showStatus(id, type, msg, detail) {
+  const el = document.getElementById('st-' + id);
+  el.className = 'status ' + type;
+  el.innerHTML = msg + (detail ? `<pre>${escHtml(detail)}</pre>` : '');
+}
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function submit(formId, endpoint, outName) {
+  const fd = new FormData(document.getElementById('form-' + formId));
+  showStatus(formId, '', '');
+  setRunning(formId, true);
+  try {
+    const res = await fetch('/api/run/' + endpoint, {method:'POST', body:fd});
+    if (res.ok) {
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      Object.assign(document.createElement('a'), {href:url, download:outName}).click();
+      URL.revokeObjectURL(url);
+      showStatus(formId, 'ok', '✓ Done — your spreadsheet is downloading.');
+    } else {
+      const d = await res.json().catch(() => ({error:'Unexpected error', detail:''}));
+      showStatus(formId, 'err', '✗ ' + (d.error || 'Parser failed.'), d.detail || '');
+    }
+  } catch(e) {
+    showStatus(formId, 'err', '✗ Could not reach the server: ' + e.message);
+  } finally {
+    setRunning(formId, false);
+  }
+}
+
+document.getElementById('form-tabe').addEventListener('submit',    e => { e.preventDefault(); submit('tabe',   'tabe',        'tabe_output.xlsx'); });
+document.getElementById('form-clase').addEventListener('submit',   e => { e.preventDefault(); submit('clase',  'clas_e',      'clas_e_output.xlsx'); });
+document.getElementById('form-math').addEventListener('submit',    e => { e.preventDefault(); submit('math',   'star_math',   'star_math_output.xlsx'); });
+document.getElementById('form-reading').addEventListener('submit', e => { e.preventDefault(); submit('reading','star_reading','star_reading_output.xlsx'); });
+</script>
+</body>
+</html>

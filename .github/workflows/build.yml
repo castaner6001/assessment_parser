@@ -1,0 +1,87 @@
+name: Build Assessment Parser
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller -r requirements.txt
+
+      - name: Build portable Windows EXE
+        run: |
+          pyinstaller --onefile --name AssessmentParser app.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+
+      - name: Build Windows installer
+        run: |
+          iscc installer/assessment_parser.iss
+
+      - name: Upload Windows portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: AssessmentParser-Windows-Portable
+          path: dist/AssessmentParser.exe
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AssessmentParser-Windows-Installer
+          path: installer/output/AssessmentParserSetup.exe
+
+      - name: Add installer to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/AssessmentParser.exe
+            installer/output/AssessmentParserSetup.exe
+
+  build-mac:
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller -r requirements.txt
+
+      - name: Build Mac executable
+        run: |
+          pyinstaller --onefile --name AssessmentParser app.py
+
+      - name: Upload Mac executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: AssessmentParser-Mac
+          path: dist/AssessmentParser

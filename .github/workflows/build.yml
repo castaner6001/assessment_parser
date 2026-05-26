@@ -10,6 +10,9 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -49,7 +52,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AssessmentParser-Windows-Installer
-          path: installer/output/AssessmentParserSetup.exe
+          path: dist/installer/AssessmentParserSetup.exe
 
       - name: Add installer to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -57,7 +60,7 @@ jobs:
         with:
           files: |
             dist/AssessmentParser.exe
-            installer/output/AssessmentParserSetup.exe
+            dist/installer/AssessmentParserSetup.exe
 
   build-mac:
     runs-on: macos-latest
